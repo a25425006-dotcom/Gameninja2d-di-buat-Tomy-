@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Ninja Pixel 2D</title>
+  <style>
+    body { margin: 0; overflow: hidden; }
+    canvas { background: #111; display: block; }
+    .controls {
+      position: absolute;
+      bottom: 10px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+      justify-content: center;
+    }
+    button {
+      padding: 10px 14px;
+      font-size: 16px;
+      border-radius: 10px;
+      border: none;
+      background: #333;
+      color: white;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+<canvas id="gameCanvas" width="480" height="320"></canvas>
+<div class="controls">
+  <button id="leftBtn">◀️</button>
+  <button id="rightBtn">▶️</button>
+  <button id="jumpBtn">⬆️</button>
+  <button id="attackBtn">⚔️</button>
+  <button id="skillBtn">💥</button>
+  <button id="shurikenBtn">⭐</button>
+</div>
+
+<script>
+const canvas = document.getElementById("gameCanvas");
+const ctx = canvas.getContext("2d");
+
+let player = {
+  x: 50, y: 240, width: 32, height: 32, color: "black",
+  speed: 3, jumping: false, velocityY: 0, onGround: true,
+  direction: 1 // 1 kanan, -1 kiri
+};
+
+let enemies = [{ x: 300, y: 240, width: 32, height: 32, alive: true }];
+let slashes = [];
+let longSlashes = [];
+let shurikens = [];
+let gravity = 0.5;
+let keys = {};
+let slashCooldown = false;
+let skillCooldown = false;
+let shurikenCooldown = false;
+
+function drawPlayer() {
+  // Ninja body
+  ctx.fillStyle = player.color;
+  ctx.fillRect(player.x, player.y, player.width, player.height);
+
+  // Ikat kepala merah
+  ctx.fillStyle = "red";
+  ctx.fillRect(player.x + 4, player.y + 4, 24, 4);
+
+  // Pedang (depan)
+  ctx.fillStyle = "silver";
+  ctx.fillRect(player.x + (player.direction === 1 ? player.width : -10), player.y + 10, 10, 4);
+}
+
+function drawEnemies() {
+  enemies.forEach(e => {
+    if (e.alive) {
+      ctx.fillStyle = "darkred";
+      ctx.fillRect(e.x, e.y, e.width, e.height);
+    }
+  });
+}
+
+function drawAttacks() {
+  // Slash pendek
+  ctx.fillStyle = "cyan";
+  slashes.forEach((s, i) => {
+    ctx.fillRect(s.x, s.y, s.width, s.height);
+    s.x += s.speed * s.direction;
+    checkHit(s, i, slashes);
+  });
+
+  // Slash panjang
+  ctx.fillStyle = "lightblue";
+  longSlashes.forEach((s, i) => {
+    ctx.fillRect(s.x, s.y, s.width, s.height);
+    s.x += s.speed * s.direction;
+    checkHit(s, i, longSlashes);
+  });
+
+  // Shuriken
+  ctx.fillStyle = "yellow";
+  shurikens.forEach((s, i) => {
+    ctx.beginPath();
+    ctx.arc(s.x, s.y, 5, 0, Math.PI * 2);
+    ctx.fill();
+    s.x += s.speed * s.direction;
+    checkHit(s, i, shurikens);
+  });
+}
+
+function checkHit(s, i, list) {
+  enemies.forEach(e => {
+    if (e.alive && s.x < e.x + e.width && s.x + s.width > e.x &&
+        s.y < e.y + e.height && s.y + s.height > e.y) {
+      e.alive = false;
+      list.splice(i, 1);
+    }
+  });
+}
+
+function update() {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+  if (keys["ArrowLeft"]) { player.x -= player.speed; player.direction = -1; }
+  if (keys["ArrowRight"]) { player.x += player.speed; player.direction = 1; }
+
+  if (!player.onGround) {
+    player.velocityY += gravity;
+    player.y += player.velocityY;
+  }
+
+  if (player.y >= 240) {
+    player.y = 240;
+    player.onGround = true;
+    player.jumping = false;
+    player.velocityY = 0;
+  }
+
+  drawPlayer();
+  drawEnemies();
+  drawAttacks();
+  requestAnimationFrame(update);
+}
+
+function jump() {
+  if (player.onGround) {
+    player.velocityY = -10;
+    player.onGround = false;
+  }
+}
+
+function attack() {
+  if (!slashCooldown) {
+    slashes.push({
+      x: player.x + (player.direction === 1 ? player.width : -20),
+      y: player.y + 10,
+      width: 20, height: 5, speed: 6, direction: player.direction
+    });
+    slashCooldown = true;
+    setTimeout(() => slashCooldown = false, 600);
+  }
+}
+
+function skillSlash() {
+  if (!skillCooldown) {
+    longSlashes.push({
+      x: player.x + (player.direction === 1 ? player.width : -40),
+      y: player.y + 8,
+      width: 40, height: 8, speed: 8, direction: player.direction
+    });
+    skillCooldown = true;
+    setTimeout(() => skillCooldown = false, 2000);
+  }
+}
+
+function throwShuriken() {
+  if (!shurikenCooldown) {
+    shurikens.push({
+      x: player.x + (player.direction === 1 ? player.width : -10),
+      y: player.y + 16,
+      width: 10, height: 10, speed: 7, direction: player.direction
+    });
+    shurikenCooldown = true;
+    setTimeout(() => shurikenCooldown = false, 1500);
+  }
+}
+
+// Kontrol tombol
+document.getElementById("leftBtn").onmousedown = () => keys["ArrowLeft"] = true;
+document.getElementById("leftBtn").onmouseup = () => keys["ArrowLeft"] = false;
+document.getElementById("rightBtn").onmousedown = () => keys["ArrowRight"] = true;
+document.getElementById("rightBtn").onmouseup = () => keys["ArrowRight"] = false;
+document.getElementById("jumpBtn").onclick = jump;
+document.getElementById("attackBtn").onmousedown = attack;
+document.getElementById("skillBtn").onmousedown = skillSlash;
+document.getElementById("shurikenBtn").onmousedown = throwShuriken;
+
+update();
+</script>
+</body>
+</html>
